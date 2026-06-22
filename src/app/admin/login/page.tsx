@@ -26,13 +26,14 @@ export default function AdminLoginPage() {
     setError('');
     setLoading(true);
 
-    const result = await loginAdmin(email, password);
+    await loginAdmin(email, password);
     setLoading(false);
 
-    if (result.token) {
+    const token = getAdminToken();
+    if (token) {
       router.push('/admin/dashboard');
     } else {
-      setError(result.message || 'Invalid email or password.');
+      setError('Login failed. Please check your credentials.');
     }
   };
 
