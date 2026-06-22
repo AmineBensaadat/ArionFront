@@ -3,40 +3,56 @@
 import Link from 'next/link';
 import { useState, useEffect } from 'react';
 
-const featuredProducts = [
-  {
-    id: 1,
-    name: 'Icon Track Jacket',
-    slug: 'icon-track-jacket',
-    price: 85,
-    image: '/images/short gris2.jpg',
-    showOnHomepage: true,
-  },
-  {
-    id: 2,
-    name: 'Pulse Runner Sneakers',
-    slug: 'pulse-runner-sneakers',
-    price: 110,
-    image: '/images/1-removebg-preview.png',
-    showOnHomepage: true,
-  },
-];
-
 export default function HomePage() {
-  const visibleProducts = featuredProducts.filter((product) => product.showOnHomepage);
+  const [products, setProducts] = useState([]);
   const [currentIndex, setCurrentIndex] = useState(0);
+  const [loading, setLoading] = useState(true);
+  const [imageErrors, setImageErrors] = useState({});
+
+  const defaultImage =
+    'data:image/svg+xml,%3Csvg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 200 200"%3E%3Crect fill="%23e5e7eb" width="200" height="200"/%3E%3Ctext x="50%25" y="50%25" dominant-baseline="middle" text-anchor="middle" font-family="Arial" font-size="14" fill="%239ca3af"%3EImage Not Found%3C/text%3E%3C/svg%3E';
 
   useEffect(() => {
-    if (visibleProducts.length <= 1) return;
+    const fetchProducts = async () => {
+      try {
+        const response = await fetch('http://127.0.0.1:8000/api/products');
+        const data = await response.json();
+        const productsData = data.data || data;
+        const BACKEND_URL = 'http://127.0.0.1:8000';
+
+        // Transform API response to match frontend expectations
+        const transformedProducts = productsData.map((product) => ({
+          ...product,
+          image: product.images?.[0]?.path
+            ? `${BACKEND_URL}${product.images[0].path}`
+            : defaultImage,
+          price: typeof product.price === 'string' ? parseFloat(product.price) : product.price,
+        }));
+
+        setProducts(transformedProducts);
+        setLoading(false);
+      } catch (error) {
+        console.error('Error fetching products:', error);
+        setLoading(false);
+      }
+    };
+
+    fetchProducts();
+  }, []);
+
+  const featured = products.filter((product) => product.show_on_homepage);
+
+  useEffect(() => {
+    if (featured.length <= 1) return;
 
     const interval = setInterval(() => {
-      setCurrentIndex((prevIndex) => (prevIndex + 1) % visibleProducts.length);
+      setCurrentIndex((prevIndex) => (prevIndex + 1) % featured.length);
     }, 2000);
 
     return () => clearInterval(interval);
-  }, [visibleProducts.length]);
+  }, [featured.length]);
 
-  const currentProduct = visibleProducts[currentIndex];
+  const product = featured[currentIndex];
 
   return (
     <main className="min-h-screen bg-surface text-brand">
@@ -63,47 +79,68 @@ export default function HomePage() {
                 </Link>
               </div>
             </div>
-            <div className="rounded-[2rem] bg-white p-6 shadow-soft lg:p-10">
-              <div className="relative">
-                {currentProduct && (
-                  <Link
-                    href={`/product/${currentProduct.slug}`}
-                    className="group block overflow-hidden rounded-3xl bg-slate-100 transition hover:-translate-y-1 hover:shadow-xl"
-                  >
-                    <img
-                      src={currentProduct.image}
-                      alt={currentProduct.name}
-                      className="h-48 w-full object-cover"
-                    />
-                    <div className="p-5">
-                      <p className="text-xs uppercase tracking-[0.3em] text-slate-500">Featured</p>
-                      <h2 className="mt-2 text-lg font-semibold text-slate-900">
-                        {currentProduct.name}
-                      </h2>
-                      <div className="mt-3 flex items-center justify-between">
-                        <p className="text-sm font-bold text-brand">${currentProduct.price}</p>
-                        <Link
-                          href={`/product/${currentProduct.slug}`}
-                          className="inline-flex items-center justify-center rounded-full bg-accent px-4 py-2 text-xs font-semibold text-white transition hover:bg-red-500"
-                        >
-                          Shop
-                        </Link>
-                      </div>
-                    </div>
-                  </Link>
+            <div
+              className="rounded-[2rem] bg-white p-6 shadow-soft lg:p-10"
+              suppressHydrationWarning
+            >
+              <div className="relative" suppressHydrationWarning>
+                {loading && (
+                  <div className="flex items-center justify-center h-48 bg-slate-100 rounded-3xl">
+                    <p className="text-slate-500">Loading products...</p>
+                  </div>
                 )}
-                {visibleProducts.length > 1 && (
-                  <div className="mt-4 flex justify-center gap-2">
-                    {visibleProducts.map((_, index) => (
-                      <button
-                        key={index}
-                        onClick={() => setCurrentIndex(index)}
-                        className={`h-2 w-2 rounded-full transition ${
-                          index === currentIndex ? 'bg-brand' : 'bg-slate-300'
-                        }`}
-                        aria-label={`Go to product ${index + 1}`}
+                {!loading && product && (
+                  <div suppressHydrationWarning>
+                    <Link
+                      href={`/product/${product.slug}`}
+                      className="group block overflow-hidden rounded-3xl bg-slate-100 transition hover:-translate-y-1 hover:shadow-xl"
+                    >
+                      <img
+                        src={imageErrors[product.id] ? defaultImage : product.image}
+                        alt={product.name}
+                        onError={() => setImageErrors((prev) => ({ ...prev, [product.id]: true }))}
+                        className="h-48 w-full object-cover"
                       />
-                    ))}
+                      <div className="p-5">
+                        <p className="text-xs uppercase tracking-[0.3em] text-slate-500">
+                          Featured
+                        </p>
+                        <h2 className="mt-2 text-lg font-semibold text-slate-900">
+                          {product.name}
+                        </h2>
+                        <div className="mt-3 flex items-center justify-between">
+                          <p className="text-sm font-bold text-brand">${product.price}</p>
+                          <button
+                            className="inline-flex items-center justify-center rounded-full bg-accent px-4 py-2 text-xs font-semibold text-white transition hover:bg-red-500"
+                            onClick={(e) => {
+                              e.preventDefault();
+                              window.location.href = `/product/${product.slug}`;
+                            }}
+                          >
+                            Shop
+                          </button>
+                        </div>
+                      </div>
+                    </Link>
+                    {featured.length > 1 && (
+                      <div className="mt-4 flex justify-center gap-2">
+                        {featured.map((_, index) => (
+                          <button
+                            key={index}
+                            onClick={() => setCurrentIndex(index)}
+                            className={`h-2 w-2 rounded-full transition ${
+                              index === currentIndex ? 'bg-brand' : 'bg-slate-300'
+                            }`}
+                            aria-label={`Go to product ${index + 1}`}
+                          />
+                        ))}
+                      </div>
+                    )}
+                  </div>
+                )}
+                {!loading && !product && (
+                  <div className="flex items-center justify-center h-48 bg-slate-100 rounded-3xl">
+                    <p className="text-slate-500">No featured products available</p>
                   </div>
                 )}
               </div>
