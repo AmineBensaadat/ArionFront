@@ -1,4 +1,7 @@
+'use client';
+
 import Link from 'next/link';
+import { useState, useEffect } from 'react';
 
 const featuredProducts = [
   {
@@ -7,6 +10,7 @@ const featuredProducts = [
     slug: 'icon-track-jacket',
     price: 85,
     image: '/images/short gris2.jpg',
+    showOnHomepage: true,
   },
   {
     id: 2,
@@ -14,15 +18,30 @@ const featuredProducts = [
     slug: 'pulse-runner-sneakers',
     price: 110,
     image: '/images/1-removebg-preview.png',
+    showOnHomepage: true,
   },
 ];
 
 export default function HomePage() {
+  const visibleProducts = featuredProducts.filter((product) => product.showOnHomepage);
+  const [currentIndex, setCurrentIndex] = useState(0);
+
+  useEffect(() => {
+    if (visibleProducts.length <= 1) return;
+
+    const interval = setInterval(() => {
+      setCurrentIndex((prevIndex) => (prevIndex + 1) % visibleProducts.length);
+    }, 2000);
+
+    return () => clearInterval(interval);
+  }, [visibleProducts.length]);
+
+  const currentProduct = visibleProducts[currentIndex];
+
   return (
     <main className="min-h-screen bg-surface text-brand">
       <section className="bg-brand text-white py-24 px-6 sm:px-10">
         <div className="mx-auto max-w-6xl">
- 
           <div className="mt-10 grid gap-8 lg:grid-cols-[1fr_380px] lg:items-center">
             <div>
               <p className="text-sm uppercase tracking-[0.3em] text-slate-300">
@@ -42,34 +61,51 @@ export default function HomePage() {
                 >
                   Shop the drop
                 </Link>
-                <Link
-                  href="/admin"
-                  className="inline-flex items-center justify-center rounded-full border border-slate-600 bg-transparent px-8 py-4 text-sm font-semibold text-white/90 transition hover:bg-white/10"
-                >
-                  Admin panel
-                </Link>
               </div>
             </div>
             <div className="rounded-[2rem] bg-white p-6 shadow-soft lg:p-10">
-              <div className="grid gap-5 sm:grid-cols-2">
-                {featuredProducts.map((product) => (
+              <div className="relative">
+                {currentProduct && (
                   <Link
-                    key={product.id}
-                    href={`/product/${product.slug}`}
-                    className="group overflow-hidden rounded-3xl bg-slate-100 transition hover:-translate-y-1 hover:shadow-xl"
+                    href={`/product/${currentProduct.slug}`}
+                    className="group block overflow-hidden rounded-3xl bg-slate-100 transition hover:-translate-y-1 hover:shadow-xl"
                   >
                     <img
-                      src={product.image}
-                      alt={product.name}
+                      src={currentProduct.image}
+                      alt={currentProduct.name}
                       className="h-48 w-full object-cover"
                     />
                     <div className="p-5">
                       <p className="text-xs uppercase tracking-[0.3em] text-slate-500">Featured</p>
-                      <h2 className="mt-2 text-lg font-semibold text-slate-900">{product.name}</h2>
-                      <p className="mt-3 text-sm font-bold text-brand">${product.price}</p>
+                      <h2 className="mt-2 text-lg font-semibold text-slate-900">
+                        {currentProduct.name}
+                      </h2>
+                      <div className="mt-3 flex items-center justify-between">
+                        <p className="text-sm font-bold text-brand">${currentProduct.price}</p>
+                        <Link
+                          href={`/product/${currentProduct.slug}`}
+                          className="inline-flex items-center justify-center rounded-full bg-accent px-4 py-2 text-xs font-semibold text-white transition hover:bg-red-500"
+                        >
+                          Shop
+                        </Link>
+                      </div>
                     </div>
                   </Link>
-                ))}
+                )}
+                {visibleProducts.length > 1 && (
+                  <div className="mt-4 flex justify-center gap-2">
+                    {visibleProducts.map((_, index) => (
+                      <button
+                        key={index}
+                        onClick={() => setCurrentIndex(index)}
+                        className={`h-2 w-2 rounded-full transition ${
+                          index === currentIndex ? 'bg-brand' : 'bg-slate-300'
+                        }`}
+                        aria-label={`Go to product ${index + 1}`}
+                      />
+                    ))}
+                  </div>
+                )}
               </div>
             </div>
           </div>
